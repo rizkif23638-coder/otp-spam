@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OTP Spam Panel</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --card: #1a1d24;
+      --border: #2a2e38;
+      --text: #e6e8ee;
+      --muted: #8b90a0;
+      --accent: #3b82f6;
+      --green: #22c55e;
+      --red: #ef4444;
+      --yellow: #eab308;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .container { max-width: 980px; margin: 0 auto; }
+    h1 { font-size: 1.55rem; margin-bottom: 6px; }
+    .sub { color: var(--muted); margin-bottom: 20px; font-size: 0.88rem; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .card h2 { font-size: 0.95rem; margin-bottom: 12px; color: var(--muted); font-weight: 500; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 5px; }
+    input, textarea, select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 0.92rem;
+      margin-bottom: 12px;
+    }
+    textarea { min-height: 70px; resize: vertical; }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 11px 16px;
+      font-size: 0.92rem;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .btn-primary { background: var(--accent); color: white; width: 100%; }
+    .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-danger { background: var(--red); color: white; }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 0.84rem;
+      margin-bottom: 14px;
+    }
+    .status.connected { background: rgba(34,197,94,0.15); color: var(--green); }
+    .status.qr { background: rgba(234,179,8,0.15); color: var(--yellow); }
+    .status.disconnected { background: rgba(239,68,68,0.15); color: var(--red); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    #qrBox { text-align: center; margin: 10px 0 16px; }
+    #qrBox img { max-width: 210px; border-radius: 8px; background: #fff; padding: 8px; }
+    .progress {
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+    .progress-bar {
+      height: 100%;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.3s;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 500; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 10px;
+      font-size: 0.72rem;
+    }
+    .badge.sent { background: rgba(34,197,94,0.2); color: var(--green); }
+    .badge.failed { background: rgba(239,68,68,0.2); color: var(--red); }
+    .actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .hint { font-size: 0.75rem; color: var(--muted); margin-top: -6px; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>OTP Spam Panel</h1>
+    <p class="sub">single target • banyak template • WhatsApp unofficial</p>
+
+    <div id="statusBox" class="status disconnected">
+      <span class="dot"></span>
+      <span id="statusText">Disconnected</span>
+    </div>
+
+    <div id="qrBox" style="display:none">
+      <p style="color:var(--muted);margin-bottom:8px;font-size:0.85rem">Scan QR dengan WhatsApp → Linked Devices</p>
+      <img id="qrImg" src="" alt="QR" />
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Target & Setting</h2>
+
+        <label>Nomor target (satu nomor saja)</label>
+        <input type="text" id="number" placeholder="6281234567890 atau 081234567890" />
+        <p class="hint">fokus 1 target biar gak acak-acakan</p>
+
+        <div class="row">
+          <div>
+            <label>Jumlah kirim</label>
+            <input type="number" id="count" value="10" min="1" max="100" />
+          </div>
+          <div>
+            <label>Delay (ms)</label>
+            <input type="number" id="delayMs" value="3200" min="1500" step="100" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label>Panjang OTP</label>
+            <input type="number" id="otpLength" value="6" min="4" max="8" />
+          </div>
+          <div>
+            <label>Template</label>
+            <select id="template"></select>
+          </div>
+        </div>
+
+        <div id="customBox" style="display:none">
+          <label>Custom text (pakai {otp})</label>
+          <textarea id="customText" placeholder="Kode OTP kamu: {otp}"></textarea>
+        </div>
+
+        <button class="btn-primary" id="btnSend" onclick="startSend()">Kirim OTP</button>
+        <div class="actions">
+          <button class="btn-danger" onclick="stopSend()">Stop</button>
+          <button class="btn-ghost" onclick="logout()">Logout WA</button>
+          <button class="btn-ghost" onclick="clearHistory()">Clear History</button>
+        </div>
+
+        <div id="progressWrap" style="display:none;margin-top:14px">
+          <div style="display:flex;justify-content:space-between;font-size:0.82rem;color:var(--muted)">
+            <span id="progressText">0 / 0</span>
+            <span id="progressPct">0%</span>
+          </div>
+          <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>History</h2>
+        <div style="max-height:460px;overflow:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Nomor</th>
+                <th>OTP</th>
+                <th>Template</th>
+                <th>Status</th>
+                <th>Waktu</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    const templateList = [
+      'default',
+      'bank_bca','bank_mandiri','bank_bni','bank_bri','bank_cimb','bank_permata','bank_danamon','bank_btn','bank_mega','bank_ocbc',
+      'gopay','ovo','dana','shopeepay','linkaja','sakuku','isaku','doku',
+      'shopee','tokopedia','lazada','bukalapak','blibli','tiktokshop',
+      'grab','gojek','maxim','inDriver',
+      'whatsapp','telegram','instagram','facebook','twitter','tiktok','youtube','discord','line','kakao',
+      'google','apple','microsoft','steam','netflix','spotify','discord_login',
+      'pln','pdam','bpjs','pajak','dukcapil',
+      'indihome','xl','telkomsel','tri','axis','smartfren',
+      'custom'
+    ];
+
+    const sel = $('template');
+    templateList.forEach(t => {
+      const opt = document.createElement('option');
+      opt.value = t;
+      opt.textContent = t;
+      sel.appendChild(opt);
+    });
+
+    sel.addEventListener('change', e => {
+      $('customBox').style.display = e.target.value === 'custom' ? 'block' : 'none';
+    });
+
+    async function refreshStatus() {
+      try {
+        const r = await fetch('/api/status');
+        const d = await r.json();
+        const box = $('statusBox');
+        const text = $('statusText');
+        box.className = 'status ' + d.status;
+        text.textContent = d.status === 'connected' ? 'Connected' :
+                           d.status === 'qr' ? 'Scan QR' : 'Disconnected';
+
+        if (d.status === 'qr' && d.qr) {
+          $('qrBox').style.display = 'block';
+          $('qrImg').src = d.qr;
+        } else {
+          $('qrBox').style.display = 'none';
+        }
+
+        if (d.isSending && d.currentJob) {
+          $('progressWrap').style.display = 'block';
+          const j = d.currentJob;
+          const done = j.sent + j.failed;
+          const pct = Math.round(done / j.total * 100);
+          $('progressBar').style.width = pct + '%';
+          $('progressText').textContent = `${done} / ${j.total} (ok:${j.sent} fail:${j.failed})`;
+          $('progressPct').textContent = pct + '%';
+          $('btnSend').disabled = true;
+        } else {
+          $('btnSend').disabled = false;
+          if (!d.isSending) $('progressWrap').style.display = 'none';
+        }
+      } catch (e) {}
+    }
+
+    async function loadHistory() {
+      try {
+        const r = await fetch('/api/history');
+        const list = await r.json();
+        const body = $('historyBody');
+        body.innerHTML = list.map(h => `
+          <tr>
+            <td>${h.number}</td>
+            <td>${h.otp}</td>
+            <td>${h.template || '-'}</td>
+            <td><span class="badge ${h.status}">${h.status}</span></td>
+            <td>${new Date(h.time).toLocaleTimeString()}</td>
+          </tr>
+        `).join('');
+      } catch {}
+    }
+
+    async function startSend() {
+      const number = $('number').value.trim();
+      if (!number) return alert('Isi nomor target dulu');
+      const body = {
+        number,
+        count: parseInt($('count').value) || 10,
+        delayMs: parseInt($('delayMs').value) || 3200,
+        otpLength: parseInt($('otpLength').value) || 6,
+        template: $('template').value,
+        customText: $('customText').value
+      };
+      const r = await fetch('/api/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const d = await r.json();
+      if (!r.ok) return alert(d.error || 'Gagal');
+      $('progressWrap').style.display = 'block';
+    }
+
+    async function stopSend() {
+      await fetch('/api/stop', { method: 'POST' });
+    }
+
+    async function logout() {
+      if (!confirm('Logout & hapus session WA?')) return;
+      await fetch('/api/logout', { method: 'POST' });
+    }
+
+    async function clearHistory() {
+      if (!confirm('Hapus semua history?')) return;
+      await fetch('/api/clear-history', { method: 'POST' });
+      loadHistory();
+    }
+
+    setInterval(() => {
+      refreshStatus();
+      loadHistory();
+    }, 2000);
+    refreshStatus();
+    loadHistory();
+  </script>
+</body>
+</html>
